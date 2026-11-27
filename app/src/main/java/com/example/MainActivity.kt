@@ -1,23 +1,37 @@
 package com.example
 
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Terminal
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -26,9 +40,11 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -41,14 +57,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
-import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
@@ -70,6 +88,7 @@ import com.example.ui.screens.CyberToolsScreen
 import com.example.ui.screens.HackerLabScreen
 import com.example.ui.screens.HomeDashboardScreen
 import com.example.ui.screens.ProfileScreen
+import com.example.ui.theme.DeepCrimson
 import com.example.ui.theme.FieryCrimson
 import com.example.ui.theme.ObsidianCard
 import com.example.ui.theme.ObsidianSurface
@@ -78,17 +97,30 @@ import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 import com.example.ui.viewmodel.MainViewModel
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestore
+import kotlinx.coroutines.CancellationException
+
+private const val MAIN_TAG = "MainActivity"
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         // Configure Firebase App Check with launch intent BEFORE any UI or ViewModel creation
-        configureAppCheck(this, intent)
-        enableEdgeToEdge()
+        try {
+            configureAppCheck(this, intent)
+        } catch (t: Throwable) {
+            Log.e(MAIN_TAG, "configureAppCheck threw unexpectedly", t)
+        }
+
+        try {
+            enableEdgeToEdge()
+        } catch (t: Throwable) {
+            Log.w(MAIN_TAG, "enableEdgeToEdge fallback triggered", t)
+        }
 
         setContent {
             RedDevilTheme {
@@ -100,15 +132,42 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun AppNavigation() {
-    var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
+    val context = LocalContext.current
+    var initAttempt by remember { mutableIntStateOf(0) }
     var guestLanguage by remember { mutableStateOf(AppLanguage.AR) }
 
-    DisposableEffect(Unit) {
-        val listener = FirebaseAuth.AuthStateListener { auth ->
-            currentUser = auth.currentUser
+    val authResult = remember(context, initAttempt) {
+        runCatching {
+            if (FirebaseApp.getApps(context).isEmpty()) {
+                FirebaseApp.initializeApp(context)
+            }
+            Firebase.auth
         }
-        Firebase.auth.addAuthStateListener(listener)
-        onDispose { Firebase.auth.removeAuthStateListener(listener) }
+    }
+    val firebaseAuth = authResult.getOrNull()
+
+    if (firebaseAuth == null) {
+        StartupErrorScreen(
+            language = guestLanguage,
+            details = authResult.exceptionOrNull()?.localizedMessage ?: "Firebase initialization failed",
+            onRetry = { initAttempt++ }
+        )
+        return
+    }
+
+    var currentUser by remember(firebaseAuth) {
+        mutableStateOf(runCatching { firebaseAuth.currentUser }.getOrNull())
+    }
+
+    DisposableEffect(firebaseAuth) {
+        val listener = FirebaseAuth.AuthStateListener { auth ->
+            currentUser = runCatching { auth.currentUser }.getOrNull()
+        }
+        runCatching { firebaseAuth.addAuthStateListener(listener) }
+            .onFailure { Log.e(MAIN_TAG, "Failed to attach AuthStateListener", it) }
+        onDispose {
+            runCatching { firebaseAuth.removeAuthStateListener(listener) }
+        }
     }
 
     val user = currentUser
@@ -121,7 +180,9 @@ fun AppNavigation() {
             AuthScreen(
                 language = guestLanguage,
                 onLanguageChange = { guestLanguage = it },
-                onAuthSuccess = { currentUser = Firebase.auth.currentUser }
+                onAuthSuccess = {
+                    currentUser = runCatching { firebaseAuth.currentUser }.getOrNull()
+                }
             )
         }
     } else {
@@ -131,6 +192,79 @@ fun AppNavigation() {
                 currentUserId = uid,
                 initialLanguage = guestLanguage
             )
+        }
+    }
+}
+
+@Composable
+private fun StartupErrorScreen(
+    language: AppLanguage,
+    details: String,
+    onRetry: () -> Unit,
+    onSignOut: (() -> Unit)? = null
+) {
+    val dir = if (language == AppLanguage.AR) LayoutDirection.Rtl else LayoutDirection.Ltr
+    CompositionLocalProvider(
+        LocalAppLanguage provides language,
+        LocalLayoutDirection provides dir
+    ) {
+        CyberGlowBackground(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .safeDrawingPadding()
+                    .padding(24.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Surface(
+                    modifier = Modifier.widthIn(max = 460.dp).fillMaxWidth(),
+                    shape = RoundedCornerShape(20.dp),
+                    color = ObsidianCard,
+                    border = BorderStroke(1.dp, DeepCrimson)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(22.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.ErrorOutline,
+                            contentDescription = null,
+                            tint = FieryCrimson,
+                            modifier = Modifier.size(44.dp)
+                        )
+                        Text(
+                            text = if (language == AppLanguage.AR) "تعذر تهيئة خدمات التطبيق" else "Unable to initialize services",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = TextPrimary,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center
+                        )
+                        Text(
+                            text = details,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = TextSecondary,
+                            textAlign = TextAlign.Center
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Button(
+                            onClick = onRetry,
+                            modifier = Modifier.fillMaxWidth().height(48.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = FieryCrimson, contentColor = TextPrimary)
+                        ) {
+                            Text(if (language == AppLanguage.AR) "إعادة المحاولة" else "Retry")
+                        }
+                        if (onSignOut != null) {
+                            OutlinedButton(
+                                onClick = onSignOut,
+                                modifier = Modifier.fillMaxWidth().height(48.dp)
+                            ) {
+                                Text(if (language == AppLanguage.AR) "تسجيل الخروج" else "Sign Out")
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -148,19 +282,33 @@ private fun AuthenticatedShell(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val credentialManager = remember(context) { CredentialManager.create(context) }
+    val credentialManager = remember(context) {
+        runCatching { CredentialManager.create(context) }.getOrNull()
+    }
+    var dbInitAttempt by remember(currentUserId) { mutableIntStateOf(0) }
+    val firestoreResult = remember(context, currentUserId, dbInitAttempt) {
+        runCatching {
+            val databaseId = context.applicationContext.getString(R.string.firestore_database_id)
+            FirebaseFirestore.getInstance(databaseId)
+        }
+    }
+    val firestore = firestoreResult.getOrNull()
+    if (firestore == null) {
+        StartupErrorScreen(
+            language = initialLanguage,
+            details = firestoreResult.exceptionOrNull()?.localizedMessage ?: "Cloud database unavailable",
+            onRetry = { dbInitAttempt++ },
+            onSignOut = { signOutUser(credentialManager, scope) }
+        )
+        return
+    }
 
     val viewModel: MainViewModel = viewModel(
-        key = currentUserId,
+        key = "${currentUserId}_$dbInitAttempt",
         factory = viewModelFactory {
             initializer {
-                val app = checkNotNull(this[APPLICATION_KEY]) {
-                    "APPLICATION_KEY missing from CreationExtras"
-                }
-                val databaseId = app.getString(R.string.firestore_database_id)
-                val db = FirebaseFirestore.getInstance(databaseId)
                 MainViewModel(
-                    repository = FirebaseRepository(db),
+                    repository = FirebaseRepository(firestore),
                     aiRepository = RedDevilAiRepository(),
                     currentUserId = currentUserId
                 )
@@ -198,12 +346,22 @@ private fun AuthenticatedShell(
     LaunchedEffect(bannerFeedback) {
         val msg = bannerFeedback
         if (!msg.isNullOrBlank()) {
-            snackbarHostState.showSnackbar(msg)
-            viewModel.clearBannerFeedback()
+            try {
+                snackbarHostState.showSnackbar(msg)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+            } finally {
+                viewModel.clearBannerFeedback()
+            }
         }
     }
 
-    if (!showProfile && currentTab != AppTab.HOME) {
+    if (showProfile) {
+        BackHandler {
+            showProfile = false
+        }
+    } else if (currentTab != AppTab.HOME) {
         BackHandler {
             currentTab = AppTab.HOME
         }

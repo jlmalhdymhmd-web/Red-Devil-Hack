@@ -81,24 +81,31 @@ fun CyberGlowBackground(
         modifier = modifier
             .background(ObsidianVoid)
             .drawBehind {
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(FieryCrimson.copy(alpha = glowAlpha), Color.Transparent),
-                        center = Offset(size.width * 0.85f, size.height * 0.08f),
-                        radius = size.maxDimension * 0.55f
-                    ),
-                    radius = size.maxDimension * 0.55f,
-                    center = Offset(size.width * 0.85f, size.height * 0.08f)
-                )
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(DeepCrimson.copy(alpha = glowAlpha * 0.7f), Color.Transparent),
-                        center = Offset(size.width * 0.12f, size.height * 0.88f),
-                        radius = size.maxDimension * 0.50f
-                    ),
-                    radius = size.maxDimension * 0.50f,
-                    center = Offset(size.width * 0.12f, size.height * 0.88f)
-                )
+                if (size.width <= 1f || size.height <= 1f) return@drawBehind
+                val topRadius = (size.maxDimension * 0.55f).coerceAtLeast(1f)
+                val bottomRadius = (size.maxDimension * 0.50f).coerceAtLeast(1f)
+                val topCenter = Offset(size.width * 0.85f, size.height * 0.08f)
+                val bottomCenter = Offset(size.width * 0.12f, size.height * 0.88f)
+                runCatching {
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(FieryCrimson.copy(alpha = glowAlpha), Color.Transparent),
+                            center = topCenter,
+                            radius = topRadius
+                        ),
+                        radius = topRadius,
+                        center = topCenter
+                    )
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(DeepCrimson.copy(alpha = glowAlpha * 0.7f), Color.Transparent),
+                            center = bottomCenter,
+                            radius = bottomRadius
+                        ),
+                        radius = bottomRadius,
+                        center = bottomCenter
+                    )
+                }
             }
     ) {
         content()

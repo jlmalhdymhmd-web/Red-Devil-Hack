@@ -18,8 +18,16 @@ object DeviceSecurityInspector {
         val checks = mutableListOf<DeviceCheckItem>()
 
         // 1. Device Lock / Biometric Security
-        val keyguardManager = context.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
-        val isDeviceSecure = keyguardManager?.isDeviceSecure ?: false
+        val keyguardManager = try {
+            context.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
+        } catch (_: Throwable) {
+            null
+        }
+        val isDeviceSecure = try {
+            keyguardManager?.isDeviceSecure ?: false
+        } catch (_: Throwable) {
+            false
+        }
         checks += DeviceCheckItem(
             id = "device_lock",
             titleAr = "قفل الشاشة والتشفير",
@@ -33,7 +41,7 @@ object DeviceSecurityInspector {
         // 2. USB Debugging (ADB) Check
         val adbEnabled = try {
             Settings.Global.getInt(context.contentResolver, Settings.Global.ADB_ENABLED, 0) == 1
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             false
         }
         checks += DeviceCheckItem(
@@ -49,7 +57,7 @@ object DeviceSecurityInspector {
         // 3. Developer Options Check
         val devEnabled = try {
             Settings.Global.getInt(context.contentResolver, Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, 0) == 1
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             false
         }
         checks += DeviceCheckItem(
@@ -63,7 +71,7 @@ object DeviceSecurityInspector {
         )
 
         // 4. Build Integrity (Release keys vs test-keys)
-        val buildTags = Build.TAGS.orEmpty()
+        val buildTags = try { Build.TAGS.orEmpty() } catch (_: Throwable) { "" }
         val releaseSigned = !buildTags.contains("test-keys", ignoreCase = true)
         checks += DeviceCheckItem(
             id = "build_tags",
@@ -76,7 +84,7 @@ object DeviceSecurityInspector {
         )
 
         // 5. Security Patch Level
-        val patch = Build.VERSION.SECURITY_PATCH.orEmpty()
+        val patch = try { Build.VERSION.SECURITY_PATCH.orEmpty() } catch (_: Throwable) { "" }
         val patchRecent = patch >= "2024-01-01"
         checks += DeviceCheckItem(
             id = "security_patch",
@@ -89,7 +97,11 @@ object DeviceSecurityInspector {
         )
 
         // 6. Cleartext Network Traffic Policy
-        val cleartextAllowed = NetworkSecurityPolicy.getInstance().isCleartextTrafficPermitted
+        val cleartextAllowed = try {
+            NetworkSecurityPolicy.getInstance().isCleartextTrafficPermitted
+        } catch (_: Throwable) {
+            true
+        }
         checks += DeviceCheckItem(
             id = "tls_policy",
             titleAr = "سياسة التشفير HTTPS/TLS",
@@ -432,27 +444,37 @@ object PasswordStrengthAuditor {
 object LocalNetworkInspector {
 
     fun inspect(context: Context): NetworkStatusInfo {
+        return try {
+            inspectInternal(context)
+        } catch (_: Throwable) {
+            disconnectedResult()
+        }
+    }
+
+    private fun disconnectedResult() = NetworkStatusInfo(
+        connected = false,
+        transportTypeAr = "غير متصل",
+        transportTypeEn = "Disconnected",
+        vpnActive = false,
+        privateDnsActive = false,
+        privateDnsHost = null,
+        dnsServers = emptyList(),
+        localAddresses = emptyList(),
+        downBandwidthMbps = 0,
+        upBandwidthMbps = 0,
+        validated = false,
+        securityScore = 50,
+        riskLevel = RiskLevel.MEDIUM
+    )
+
+    private fun inspectInternal(context: Context): NetworkStatusInfo {
         val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
         val activeNetwork = cm?.activeNetwork
         val caps = if (activeNetwork != null) cm.getNetworkCapabilities(activeNetwork) else null
         val linkProps = if (activeNetwork != null) cm.getLinkProperties(activeNetwork) else null
 
         if (activeNetwork == null || caps == null) {
-            return NetworkStatusInfo(
-                connected = false,
-                transportTypeAr = "غير متصل",
-                transportTypeEn = "Disconnected",
-                vpnActive = false,
-                privateDnsActive = false,
-                privateDnsHost = null,
-                dnsServers = emptyList(),
-                localAddresses = emptyList(),
-                downBandwidthMbps = 0,
-                upBandwidthMbps = 0,
-                validated = false,
-                securityScore = 50,
-                riskLevel = RiskLevel.MEDIUM
-            )
+            return disconnectedResult()
         }
 
         val (typeAr, typeEn) = when {
