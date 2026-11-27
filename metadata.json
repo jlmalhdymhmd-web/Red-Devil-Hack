@@ -1,0 +1,6 @@
+{
+  "name": "Red Devil AI",
+  "description": "Bilingual Arabic & English ethical cybersecurity academy, sandboxed CTF & Linux lab, device security inspector, and Gemini AI cyber mentor.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

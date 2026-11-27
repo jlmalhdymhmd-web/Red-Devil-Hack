@@ -1,0 +1,216 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile, language preference, notification preference, and cyber academy progress summary.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase Auth UID matching document ID."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name."
+        },
+        "email": {
+          "type": "string",
+          "description": "User email address."
+        },
+        "preferredLanguage": {
+          "type": "string",
+          "enum": ["ar", "en"],
+          "description": "Preferred UI language code."
+        },
+        "notificationsEnabled": {
+          "type": "boolean",
+          "description": "Whether security advisory reminders are enabled."
+        },
+        "xpPoints": {
+          "type": "integer",
+          "description": "Total earned ethical cybersecurity XP points."
+        },
+        "completedLessonsCount": {
+          "type": "integer",
+          "description": "Number of completed academy lessons."
+        },
+        "solvedChallengesCount": {
+          "type": "integer",
+          "description": "Number of solved CTF challenges."
+        },
+        "securityScansCount": {
+          "type": "integer",
+          "description": "Number of executed security inspections."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on update."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "email",
+        "preferredLanguage",
+        "notificationsEnabled",
+        "xpPoints",
+        "completedLessonsCount",
+        "solvedChallengesCount",
+        "securityScansCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChatMessageRecord": {
+      "title": "ChatMessageRecord",
+      "description": "Saved message exchanged with Red Devil AI cybersecurity mentor.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated owner UID."
+        },
+        "sender": {
+          "type": "string",
+          "enum": ["user", "assistant"],
+          "description": "Message origin role."
+        },
+        "content": {
+          "type": "string",
+          "description": "Message body text."
+        },
+        "topicTag": {
+          "type": "string",
+          "description": "Optional topic context tag."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "sender", "content", "topicTag", "createdAt", "updatedAt"]
+    },
+    "LearningProgressRecord": {
+      "title": "LearningProgressRecord",
+      "description": "Completion state for an academy lesson or sandboxed CTF challenge.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated owner UID."
+        },
+        "itemType": {
+          "type": "string",
+          "enum": ["lesson", "ctf"],
+          "description": "Type of learning item."
+        },
+        "itemId": {
+          "type": "string",
+          "description": "Stable identifier of the lesson or CTF challenge."
+        },
+        "completed": {
+          "type": "boolean",
+          "description": "Whether the item is completed."
+        },
+        "scoreEarned": {
+          "type": "integer",
+          "description": "XP awarded for completion."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "itemType", "itemId", "completed", "scoreEarned", "createdAt", "updatedAt"]
+    },
+    "SecurityReportRecord": {
+      "title": "SecurityReportRecord",
+      "description": "Saved defensive security scan or analyzer report.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated owner UID."
+        },
+        "reportType": {
+          "type": "string",
+          "enum": ["device", "url", "password", "network", "phishing"],
+          "description": "Category of security inspection."
+        },
+        "targetSummary": {
+          "type": "string",
+          "description": "Redacted summary of inspected target."
+        },
+        "riskLevel": {
+          "type": "string",
+          "enum": ["SAFE", "LOW", "MEDIUM", "HIGH", "CRITICAL"],
+          "description": "Assessed defensive risk level."
+        },
+        "score": {
+          "type": "integer",
+          "description": "Security posture score from 0 to 100."
+        },
+        "findingsSummary": {
+          "type": "string",
+          "description": "Detailed findings and defensive recommendations."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "reportType",
+        "targetSummary",
+        "riskLevel",
+        "score",
+        "findingsSummary",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Per-user profile and progress summary isolated by userId."
+    },
+    "/users/{userId}/chat_messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessageRecord" },
+      "description": "Per-user Red Devil AI conversation history."
+    },
+    "/users/{userId}/learning_progress/{progressId}": {
+      "schema": { "$ref": "#/entities/LearningProgressRecord" },
+      "description": "Per-user completed lessons and CTF challenges."
+    },
+    "/users/{userId}/security_reports/{reportId}": {
+      "schema": { "$ref": "#/entities/SecurityReportRecord" },
+      "description": "Per-user defensive security inspection reports."
+    }
+  }
+}
