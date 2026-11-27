@@ -10,10 +10,17 @@ jobs:
         with:
           java-version: '17'
           distribution: 'temurin'
-      - name: Generate Debug Keystore and Build APK
+      - name: Fix Missing ID, Generate Keystore and Build APK
         run: |
           PROJECT_DIR=$(find . -name "build.gradle*" -exec dirname {} \; | sort | head -n 1)
           cd "$PROJECT_DIR"
+          mkdir -p app/src/main/res/values
+          cat << 'EOF' > app/src/main/res/values/firebase_fix.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <string name="default_web_client_id" translatable="false">://googleusercontent.com</string>
+          </resources>
+          EOF
           keytool -genkey -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
           if [ -f "gradlew" ]; then
             chmod +x gradlew
