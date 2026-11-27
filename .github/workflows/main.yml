@@ -10,14 +10,11 @@ jobs:
         with:
           java-version: '17'
           distribution: 'temurin'
-      - name: Find Project and Build APK
+      - name: Generate Debug Keystore and Build APK
         run: |
           PROJECT_DIR=$(find . -name "build.gradle*" -exec dirname {} \; | sort | head -n 1)
-          if [ -z "$PROJECT_DIR" ]; then
-            echo "لم يتم العثور على ملفات مشروع أندرويد"
-            exit 1
-          fi
           cd "$PROJECT_DIR"
+          keytool -genkey -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
           if [ -f "gradlew" ]; then
             chmod +x gradlew
             ./gradlew assembleDebug
